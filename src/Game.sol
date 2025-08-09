@@ -183,45 +183,99 @@ contract Game is Ownable {
      * If there's a previous king, a small portion of the new claim fee is sent to them.
      * A portion also goes to the platform owner, and the rest adds to the pot.
      */
+    // function claimThrone() external payable gameNotEnded nonReentrant {
+    //     require(msg.value >= claimFee, "Game: Insufficient ETH sent to claim the throne.");
+    //     //require(msg.sender == currentKing, "Game: You are already the king. No need to re-claim.");
+    //       require(msg.sender != currentKing, "Game: You are already the king.");
+
+    //     uint256 sentAmount = msg.value;
+    //     uint256 previousKingPayout = 0;
+    //     uint256 currentPlatformFee = 0;
+    //     uint256 amountToPot = 0;
+
+    //     // Calculate platform fee
+    //     currentPlatformFee = (sentAmount * platformFeePercentage) / 100;
+
+    //     // Defensive check to ensure platformFee doesn't exceed available amount after previousKingPayout
+    //     if (currentPlatformFee > (sentAmount - previousKingPayout)) {
+    //         currentPlatformFee = sentAmount - previousKingPayout;
+    //     }
+    //     platformFeesBalance = platformFeesBalance + currentPlatformFee;
+
+    //     // Remaining amount goes to the pot
+    //     amountToPot = sentAmount - currentPlatformFee;
+    //     pot = pot + amountToPot;
+
+    //     // Update game state
+    //     currentKing = msg.sender;
+    //     lastClaimTime = block.timestamp;
+    //     playerClaimCount[msg.sender] = playerClaimCount[msg.sender] + 1;
+    //     totalClaims = totalClaims + 1;
+
+    //     // Increase the claim fee for the next player
+    //     claimFee = claimFee + (claimFee * feeIncreasePercentage) / 100;
+
+    //     emit ThroneClaimed(
+    //         msg.sender,
+    //         sentAmount,
+    //         claimFee,
+    //         pot,
+    //         block.timestamp
+    //     );
+    // }
+
+
     function claimThrone() external payable gameNotEnded nonReentrant {
-        require(msg.value >= claimFee, "Game: Insufficient ETH sent to claim the throne.");
-        require(msg.sender == currentKing, "Game: You are already the king. No need to re-claim.");
+    require(msg.value >= claimFee, "Game: Insufficient ETH sent to claim the throne.");
+    require(msg.sender != currentKing, "Game: You are already the king.");
 
-        uint256 sentAmount = msg.value;
-        uint256 previousKingPayout = 0;
-        uint256 currentPlatformFee = 0;
-        uint256 amountToPot = 0;
+    uint256 sentAmount = msg.value;
+    uint256 previousKingPayout = 0;
+    uint256 currentPlatformFee = 0;
+    uint256 amountToPot = 0;
 
-        // Calculate platform fee
-        currentPlatformFee = (sentAmount * platformFeePercentage) / 100;
+    // If there is a previous king, pay them a portion of the sent amount as compensation
+    if (currentKing != address(0)) {
+        // Example: compensate previous king with 50% of sentAmount (adjust as desired)
+        previousKingPayout = (sentAmount * 50) / 100;
 
-        // Defensive check to ensure platformFee doesn't exceed available amount after previousKingPayout
-        if (currentPlatformFee > (sentAmount - previousKingPayout)) {
-            currentPlatformFee = sentAmount - previousKingPayout;
-        }
-        platformFeesBalance = platformFeesBalance + currentPlatformFee;
-
-        // Remaining amount goes to the pot
-        amountToPot = sentAmount - currentPlatformFee;
-        pot = pot + amountToPot;
-
-        // Update game state
-        currentKing = msg.sender;
-        lastClaimTime = block.timestamp;
-        playerClaimCount[msg.sender] = playerClaimCount[msg.sender] + 1;
-        totalClaims = totalClaims + 1;
-
-        // Increase the claim fee for the next player
-        claimFee = claimFee + (claimFee * feeIncreasePercentage) / 100;
-
-        emit ThroneClaimed(
-            msg.sender,
-            sentAmount,
-            claimFee,
-            pot,
-            block.timestamp
-        );
+        // Add payout to previous king's pending winnings (assuming mapping exists)
+        pendingWinnings[currentKing] += previousKingPayout;
     }
+
+    // Calculate platform fee on sentAmount
+    currentPlatformFee = (sentAmount * platformFeePercentage) / 100;
+
+    // Defensive check: platform fee cannot exceed sentAmount minus previousKingPayout
+    if (currentPlatformFee > (sentAmount - previousKingPayout)) {
+        currentPlatformFee = sentAmount - previousKingPayout;
+    }
+
+    // Update platform fees balance
+    platformFeesBalance = platformFeesBalance + currentPlatformFee;
+
+    // Remaining amount after fees and previous king payout goes to the pot
+    amountToPot = sentAmount - previousKingPayout - currentPlatformFee;
+    pot = pot + amountToPot;
+
+    // Update current king to new claimant
+    currentKing = msg.sender;
+    lastClaimTime = block.timestamp;
+    playerClaimCount[msg.sender] = playerClaimCount[msg.sender] + 1;
+    totalClaims = totalClaims + 1;
+
+    // Increase claim fee for next claim
+    claimFee = claimFee + (claimFee * feeIncreasePercentage) / 100;
+
+    emit ThroneClaimed(
+        msg.sender,
+        sentAmount,
+        claimFee,
+        pot,
+        block.timestamp
+    );
+}
+
 
     /**
      * @dev Allows anyone to declare a winner if the grace period has expired.
@@ -238,9 +292,11 @@ contract Game is Ownable {
         gameEnded = true;
 
         pendingWinnings[currentKing] = pendingWinnings[currentKing] + pot;
-        pot = 0; // Reset pot after assigning to winner's pending winnings
+        // pot = 0; // Reset pot after assigning to winner's pending winnings
 
-        emit GameEnded(currentKing, pot, block.timestamp, gameRound);
+        // emit GameEnded(currentKing, pot, block.timestamp, gameRound);
+         emit GameEnded(currentKing, pot, block.timestamp, gameRound);
+          pot = 0; // Reset pot only after event emission
     }
 
     /**
